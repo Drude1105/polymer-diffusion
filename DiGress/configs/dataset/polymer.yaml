@@ -1,0 +1,140 @@
+# ============================================================
+# Polymer Conditional DiGress — Configuration
+# ============================================================
+# Use this file to control all hyperparameters.
+# Reference it in training scripts via:
+#   import yaml
+#   with open('configs/polymer_config.yaml') as f:
+#       cfg = yaml.safe_load(f)
+
+# ----------------------------------------------------------
+# Data
+# ----------------------------------------------------------
+data:
+  cif_dir: "Polymer-CIF/"
+  csv_path: "data.csv"
+  target_col: "dielectric_constant"    # primary conditioning target
+  secondary_cols: []                   # e.g., ["bandgap"] for multi-objective
+  method: "crystalnn"                  # bonding: 'crystalnn' or 'cutoff'
+  include_hydrogen: false
+  log_target: true                     # take log(ε) before training
+  normalize: true                      # z-score normalize target
+  train_ratio: 0.8
+  val_ratio: 0.1
+  stratified_split: true               # ensure low-ε in all splits
+  seed: 42
+
+# ----------------------------------------------------------
+# Graph representation
+# ----------------------------------------------------------
+graph:
+  num_node_types: 16     # len(ATOM_VOCAB) in cif_parser.py
+  num_edge_types: 6      # len(BOND_VOCAB) in cif_parser.py
+  node_feat_dim: 10      # continuous atom feature dimension
+  edge_feat_dim: 1       # bond distance dimension
+
+# ----------------------------------------------------------
+# DiGress diffusion
+# ----------------------------------------------------------
+diffusion:
+  T: 500                 # number of diffusion steps
+  noise_schedule: "cosine"   # 'linear' or 'cosine'
+  noise_type: "marginal"     # noise endpoint: 'uniform' or 'marginal'
+  # marginal = noise toward training data distribution (better)
+  # uniform  = noise toward uniform distribution (simpler)
+
+# ----------------------------------------------------------
+# DiGress model (GraphTransformer)
+# ----------------------------------------------------------
+model:
+  n_layers: 8
+  hidden_dim: 256
+  num_heads: 8
+  dropout: 0.1
+  act_fn: "relu"
+
+# ----------------------------------------------------------
+# Conditioning
+# ----------------------------------------------------------
+conditioning:
+  strategy: "adaLN"          # 'concat' or 'adaLN'
+  y_dim: 1                   # 1 for single property
+  cond_emb_dim: 128          # dimension of condition embedding
+  cfg_dropout: 0.15          # CFG null probability during training
+                             # 0 = pure conditional (no CFG at inference)
+                             # 0.1-0.2 = standard CFG range
+
+# ----------------------------------------------------------
+# Regressor
+# ----------------------------------------------------------
+regressor:
+  hidden_dim: 128
+  num_layers: 4
+  dropout: 0.1
+  use_time_embedding: true   # MUST be true for guidance use
+  noise_augment: true        # MUST be true for guidance use
+  epochs: 100
+  lr: 0.001
+  batch_size: 32
+
+# ----------------------------------------------------------
+# Conditional DiGress training
+# ----------------------------------------------------------
+training:
+  epochs: 500
+  lr: 0.0001
+  batch_size: 16
+  weight_decay: 0.00001
+  lr_schedule: "cosine"
+  warmup_steps: 1000
+  grad_clip: 1.0
+  eval_every: 20
+  save_every: 50
+
+# ----------------------------------------------------------
+# Sampling / guidance
+# ----------------------------------------------------------
+sampling:
+  n_samples: 100
+  n_nodes: 20                # target graph size (atoms)
+  guidance_type: "regressor" # 'regressor' or 'cfg'
+  target_dielectric: 2.5     # target ε in physical units
+
+  # Regressor guidance
+  guidance_scale: 5.0        # w_max (0 = unconditioned, 10+ = very strong)
+  guidance_schedule: "linear" # 'constant', 'linear', 'cosine', 'step'
+  temperature: 1.0           # softmax temperature for soft guidance
+  sigma: 0.5                 # likelihood width for regressor guidance
+
+  # CFG-specific
+  cfg_scale: 5.0             # guidance_scale for CFG (same as above, alias)
+
+# ----------------------------------------------------------
+# Logging
+# ----------------------------------------------------------
+logging:
+  output_dir: "checkpoints/"
+  generated_dir: "generated/"
+  log_every: 10
+
+# ----------------------------------------------------------
+# Multi-objective extension
+# ----------------------------------------------------------
+# To add conductivity conditioning:
+#   1. Set y_dim: 2
+#   2. Add "bandgap" to secondary_cols
+#   3. Reduce bandgap target to ~0 (metallic behavior)
+#   4. Use weighted guidance:
+#      grad_total = w_diel * grad_diel + w_cond * grad_bandgap
+
+multi_objective:
+  enabled: false
+  properties:
+    - name: "dielectric_constant"
+      target: 2.5
+      weight: 1.0
+      log_transform: true
+    - name: "bandgap"
+      target: 0.0          # metallic / conductive behavior
+      weight: 0.5
+      log_transform: false

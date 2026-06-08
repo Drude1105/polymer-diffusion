@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+env/
+venv/
+
+# PyTorch / training outputs
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+
+# Processed dataset cache (re-generated from CIF + CSV)
+data/processed/
+data/raw/
+*.pt.idx
+
+# Generated samples
+generated/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Hydra / experiment logs
+outputs/
+multirun/
+.hydra/
+wandb/
+lightning_logs/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Large files you probably don't want in git
+*.pdf
+# (Remove the line above if you want to include GNN_Regressor_Report.pdf)
